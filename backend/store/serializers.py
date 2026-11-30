@@ -8,6 +8,7 @@ from .permissions import user_is_seller_or_admin
 class ReviewSerializer(serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()
     username = serializers.CharField(source='user.username', read_only=True)
+    user_avatar = serializers.SerializerMethodField()
     is_seller = serializers.SerializerMethodField()
 
     class Meta:
@@ -18,16 +19,35 @@ class ReviewSerializer(serializers.ModelSerializer):
             'user',
             'username',
             'user_name',
+            'user_avatar',
             'is_seller',
             'rating',
             'comment',
             'created_at',
         ]
-        read_only_fields = ['product', 'user', 'username', 'user_name', 'is_seller', 'created_at']
+        read_only_fields = [
+            'product',
+            'user',
+            'username',
+            'user_name',
+            'user_avatar',
+            'is_seller',
+            'created_at',
+        ]
 
     def get_user_name(self, obj) -> str:
         full_name = f'{obj.user.first_name} {obj.user.last_name}'.strip()
         return full_name or obj.user.username
+
+    def get_user_avatar(self, obj) -> str | None:
+        profile = getattr(obj.user, 'profile', None)
+        if not profile:
+            return None
+        if profile.avatar:
+            return profile.avatar.url
+        if profile.avatar_url:
+            return profile.avatar_url
+        return None
 
     def get_is_seller(self, obj) -> bool:
         return user_is_seller_or_admin(obj.user)
@@ -61,6 +81,7 @@ class CategorySerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     slug = serializers.SlugField(max_length=220, required=False, allow_blank=True)
+    clear_image = serializers.BooleanField(write_only=True, required=False, default=False)
     average_rating = serializers.SerializerMethodField()
     reviews_count = serializers.SerializerMethodField()
     user_can_review = serializers.SerializerMethodField()
@@ -78,6 +99,7 @@ class ProductSerializer(serializers.ModelSerializer):
             'stock',
             'image_url',
             'image',
+            'clear_image',
             'is_active',
             'featured',
             'average_rating',
@@ -119,6 +141,17 @@ class ProductSerializer(serializers.ModelSerializer):
                 candidate = f'{base_slug}-{counter}'
             attrs['slug'] = candidate
         return attrs
+
+    def create(self, validated_data):
+        validated_data.pop('clear_image', None)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        clear_image = validated_data.pop('clear_image', False)
+        if clear_image and not validated_data.get('image'):
+            instance.image.delete(save=False)
+            instance.image = None
+        return super().update(instance, validated_data)
 
 
 class CartItemSerializer(serializers.ModelSerializer):
@@ -168,6 +201,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
     def get_product_image(self, obj) -> str:
         if obj.product:
+            if obj.product.image:
+                return obj.product.image.url
             return obj.product.image_url or ''
         return obj.product_image_snapshot or ''
 

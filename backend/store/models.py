@@ -219,3 +219,28 @@ class Review(models.Model):
 
     def __str__(self) -> str:
         return f'{self.rating}★ por {self.user.username} em {self.product.name}'
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name='profile',
+        on_delete=models.CASCADE,
+        verbose_name='Usuário',
+    )
+    avatar = models.ImageField(
+        'Foto de Perfil', upload_to='avatars/', blank=True, null=True
+    )
+    avatar_url = models.URLField('URL da Foto de Perfil', blank=True)
+    phone = models.CharField('Telefone', max_length=30, blank=True)
+    bio = models.TextField('Sobre / Bio', blank=True)
+    cep = models.CharField('CEP Padrão', max_length=12, blank=True)
+    address = models.TextField('Endereço Padrão', blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Perfil de Usuário'
+        verbose_name_plural = 'Perfis de Usuários'
+
+    def __str__(self) -> str:
+        return f'Perfil de {self.user.username}'

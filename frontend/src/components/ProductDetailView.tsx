@@ -69,6 +69,7 @@ export default function ProductDetailView({
   const [comment, setComment] = useState<string>('')
   const [submittingReview, setSubmittingReview] = useState<boolean>(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
+  const [isEditingReview, setIsEditingReview] = useState<boolean>(false)
 
   const isSeller = Boolean(user?.is_seller)
   const myExistingReview = reviews.find((r) => user && r.user === user.id) ?? null
@@ -92,10 +93,11 @@ export default function ProductDetailView({
     setComment('')
     setRating(5)
     setReviewError(null)
+    setIsEditingReview(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
 
     loadProductAndReviews(initialProduct.id)
-  }, [initialProduct, loadProductAndReviews])
+  }, [initialProduct, user?.id, loadProductAndReviews])
 
   // Se o cliente logado já possui um comentário neste produto, preenche os campos para edição
   useEffect(() => {
@@ -168,6 +170,7 @@ export default function ProductDetailView({
         }
         return [savedReview, ...prev]
       })
+      setIsEditingReview(false)
       onCatalogRefresh()
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { detail?: string } } }
@@ -519,12 +522,45 @@ export default function ProductDetailView({
                     avaliação.
                   </p>
                 </div>
+              ) : myExistingReview && !isEditingReview ? (
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-3 leading-relaxed">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold flex items-center gap-1.5 text-emerald-800">
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                      Sua avaliação já foi publicada!
+                    </span>
+                    <span className="font-bold text-amber-600">
+                      {myExistingReview.rating} ★
+                    </span>
+                  </div>
+                  <p className="text-slate-700 italic bg-white/80 p-2.5 rounded-lg border border-emerald-100">
+                    "{myExistingReview.comment}"
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRating(myExistingReview.rating)
+                      setComment(myExistingReview.comment)
+                      setIsEditingReview(true)
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-white border border-emerald-300 text-emerald-800 font-semibold hover:bg-emerald-100 transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Editar minha avaliação
+                  </button>
+                </div>
               ) : (
                 <form onSubmit={handleReviewSubmit} className="space-y-4">
                   {myExistingReview && (
-                    <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs">
-                      Você já avaliou este produto. Enviar novamente atualizará a sua
-                      nota e comentário atuais.
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs">
+                      <span>Editando sua avaliação publicada anteriormente.</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingReview(false)}
+                        className="font-bold underline ml-2 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
                     </div>
                   )}
 
@@ -626,38 +662,57 @@ export default function ProductDetailView({
                     className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900">
-                            {rev.user_name}
-                          </span>
-                          {rev.is_seller ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800">
-                              <ShieldCheck className="w-3 h-3 text-amber-600" />
-                              Vendedor Oficial
-                            </span>
+                      <div className="flex items-start gap-3">
+                        {/* Foto de perfil do usuário que avaliou o produto */}
+                        <div className="w-9 h-9 rounded-full bg-indigo-600 text-white border border-slate-200 shadow-2xs overflow-hidden flex items-center justify-center shrink-0 font-bold text-xs">
+                          {rev.user_avatar ? (
+                            <img
+                              src={rev.user_avatar}
+                              alt={rev.user_name}
+                              className="w-full h-full object-cover"
+                            />
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700">
-                              <UserCheck className="w-3 h-3 text-emerald-600" />
-                              Cliente Verificado
+                            <span>
+                              {(rev.user_name || rev.username || 'U')
+                                .charAt(0)
+                                .toUpperCase()}
                             </span>
                           )}
-                          <span className="text-xs text-slate-400">
-                            • {formatDate(rev.created_at)}
-                          </span>
                         </div>
 
-                        <div className="flex items-center gap-0.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={`w-3.5 h-3.5 ${
-                                star <= rev.rating
-                                  ? 'fill-amber-400 text-amber-400'
-                                  : 'text-slate-200'
-                              }`}
-                            />
-                          ))}
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900">
+                              {rev.user_name}
+                            </span>
+                            {rev.is_seller ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                <ShieldCheck className="w-3 h-3 text-amber-600" />
+                                Vendedor Oficial
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700">
+                                <UserCheck className="w-3 h-3 text-emerald-600" />
+                                Cliente Verificado
+                              </span>
+                            )}
+                            <span className="text-xs text-slate-400">
+                              • {formatDate(rev.created_at)}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`w-3.5 h-3.5 ${
+                                  star <= rev.rating
+                                    ? 'fill-amber-400 text-amber-400'
+                                    : 'text-slate-200'
+                                }`}
+                              />
+                            ))}
+                          </div>
                         </div>
                       </div>
 

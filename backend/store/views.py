@@ -2,6 +2,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db import transaction
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from .models import Cart, CartItem, Category, Order, OrderItem, Product, Review
@@ -28,6 +29,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.select_related('category').prefetch_related('reviews').all()
     serializer_class = ProductSerializer
     permission_classes = [IsSellerOrAdminOrReadOnly]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
     pagination_class = CatalogPagination
     filterset_fields = ['category__slug', 'featured']
     search_fields = ['name', 'description', 'category__name']
@@ -68,9 +70,10 @@ class ProductViewSet(viewsets.ModelViewSet):
         snapshot de nome e imagem para não quebrar o histórico financeiro de pedidos.
         """
         product = self.get_object()
+        img_snap = product.image.url if product.image else (product.image_url or '')
         OrderItem.objects.filter(product=product).update(
             product_name_snapshot=product.name,
-            product_image_snapshot=product.image_url or '',
+            product_image_snapshot=img_snap,
         )
         return super().destroy(request, *args, **kwargs)
 
@@ -84,7 +87,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     def reviews(self, request, pk=None):
         product = self.get_object()
         if request.method == 'GET':
-            qs = product.reviews.select_related('user').all()
+            qs = product.reviews.select_related('user', 'user__profile').all()
             return Response(ReviewSerializer(qs, many=True).data)
 
         # Regra de Negócio: Apenas clientes que possuem pedido ENTREGUE (delivered)
@@ -361,11 +364,16 @@ class CartViewSet(viewsets.ViewSet):
         for item in cart_items:
             locked_prod = locked_products[item.product_id]
             unit_price = locked_prod.price
+            img_snap = (
+                locked_prod.image.url
+                if locked_prod.image
+                else (locked_prod.image_url or '')
+            )
             OrderItem.objects.create(
                 order=order,
                 product=locked_prod,
                 product_name_snapshot=locked_prod.name,
-                product_image_snapshot=locked_prod.image_url or '',
+                product_image_snapshot=img_snap,
                 quantity=item.quantity,
                 unit_price=unit_price,
             )

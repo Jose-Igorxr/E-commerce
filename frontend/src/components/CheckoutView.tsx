@@ -15,7 +15,11 @@ import {
   AlertCircle,
   Sparkles,
 } from 'lucide-react'
-import { checkoutServerCart, lookupCepAddress } from '../services/api'
+import {
+  checkoutServerCart,
+  fetchCurrentUser,
+  lookupCepAddress,
+} from '../services/api'
 import type {
   CartItem,
   OrderResponse,
@@ -116,6 +120,38 @@ export default function CheckoutView({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
+
+  // Condicional ao abrir o Checkout: verifica o CEP salvo no Perfil do usuário (via GET /api/auth/me/)
+  // e, caso haja um CEP válido de 8 dígitos, preenche o campo e dispara a busca de endereço e frete automaticamente
+  useEffect(() => {
+    let isMounted = true
+
+    const applyProfileCep = (rawProfileCep?: string) => {
+      if (!isMounted || !rawProfileCep) return
+      const digits = rawProfileCep.replace(/\D/g, '').slice(0, 8)
+      if (digits.length === 8) {
+        const formatted = `${digits.slice(0, 5)}-${digits.slice(5)}`
+        setCep(formatted)
+        handleCepSearch(digits)
+      }
+    }
+
+    if (user.cep && user.cep.replace(/\D/g, '').length === 8) {
+      applyProfileCep(user.cep)
+    } else {
+      fetchCurrentUser()
+        .then((freshProfile) => {
+          if (freshProfile.cep) {
+            applyProfileCep(freshProfile.cep)
+          }
+        })
+        .catch(() => {})
+    }
+
+    return () => {
+      isMounted = false
+    }
+  }, [user.id])
 
   const subtotal = useMemo(
     () =>

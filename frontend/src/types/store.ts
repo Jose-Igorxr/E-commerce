@@ -33,6 +33,7 @@ export interface ReviewItem {
   user: number
   username: string
   user_name: string
+  user_avatar?: string | null
   is_seller: boolean
   rating: number
   comment: string
@@ -46,6 +47,8 @@ export interface ProductPayload {
   price: string
   stock: number
   image_url: string
+  image_file?: File | null
+  clear_image?: boolean
   is_active: boolean
   featured: boolean
 }
@@ -95,7 +98,7 @@ export interface CheckoutPayload {
 
 export interface OrderItemResponse {
   id: number
-  product: number
+  product: number | null
   product_name: string
   product_image?: string
   quantity: number
@@ -134,6 +137,28 @@ export interface UserProfile {
   groups: string[]
   is_seller: boolean
   role: 'seller' | 'customer'
+  avatar?: string | null
+  avatar_url?: string
+  phone?: string
+  bio?: string
+  cep?: string
+  address?: string
+  date_joined?: string
+}
+
+export interface UserProfileUpdatePayload {
+  username?: string
+  email?: string
+  first_name?: string
+  last_name?: string
+  phone?: string
+  bio?: string
+  cep?: string
+  address?: string
+  avatar_url?: string
+  avatar_file?: File | null
+  clear_avatar?: boolean
+  new_password?: string
 }
 
 export interface AuthResponse {

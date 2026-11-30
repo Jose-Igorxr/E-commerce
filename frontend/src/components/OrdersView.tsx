@@ -22,6 +22,7 @@ interface OrdersViewProps {
   user: UserProfile
   onBack: () => void
   onCatalogRefresh: () => void
+  onOpenProductById: (productId: number) => void
 }
 
 const STATUS_CONFIG: Record<
@@ -63,6 +64,7 @@ export default function OrdersView({
   user,
   onBack,
   onCatalogRefresh,
+  onOpenProductById,
 }: OrdersViewProps) {
   const [orders, setOrders] = useState<OrderResponse[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -363,7 +365,14 @@ export default function OrdersView({
                       className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200">
+                        <div
+                          onClick={() => {
+                            if (item.product) onOpenProductById(item.product)
+                          }}
+                          className={`w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-200 ${
+                            item.product ? 'cursor-pointer hover:opacity-85 transition' : ''
+                          }`}
+                        >
                           {item.product_image ? (
                             <img
                               src={item.product_image}
@@ -375,9 +384,20 @@ export default function OrdersView({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-sm font-semibold text-slate-900 truncate">
-                            {item.product_name}
-                          </h4>
+                          {item.product ? (
+                            <button
+                              type="button"
+                              onClick={() => onOpenProductById(item.product!)}
+                              title="Abrir página detalhada deste produto"
+                              className="text-sm font-semibold text-slate-900 hover:text-indigo-600 hover:underline truncate block text-left transition cursor-pointer"
+                            >
+                              {item.product_name}
+                            </button>
+                          ) : (
+                            <h4 className="text-sm font-semibold text-slate-500 truncate">
+                              {item.product_name}
+                            </h4>
+                          )}
                           <p className="text-xs text-slate-500">
                             {item.quantity} un. × {formatBRL(item.unit_price)} (preço congelado no pedido)
                           </p>

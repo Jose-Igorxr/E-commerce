@@ -12,6 +12,7 @@ import type {
   ReviewItem,
   ServerCart,
   UserProfile,
+  UserProfileUpdatePayload,
 } from '../types/store'
 
 export const ACCESS_TOKEN_KEY = 'novastore:access_token'
@@ -101,6 +102,41 @@ export async function fetchCurrentUser(): Promise<UserProfile> {
   return data
 }
 
+export async function updateUserProfile(
+  payload: UserProfileUpdatePayload,
+): Promise<UserProfile> {
+  if (payload.avatar_file || payload.clear_avatar) {
+    const formData = new FormData()
+    if (payload.username !== undefined) formData.append('username', payload.username)
+    if (payload.email !== undefined) formData.append('email', payload.email)
+    if (payload.first_name !== undefined)
+      formData.append('first_name', payload.first_name)
+    if (payload.last_name !== undefined)
+      formData.append('last_name', payload.last_name)
+    if (payload.phone !== undefined) formData.append('phone', payload.phone)
+    if (payload.bio !== undefined) formData.append('bio', payload.bio)
+    if (payload.cep !== undefined) formData.append('cep', payload.cep)
+    if (payload.address !== undefined) formData.append('address', payload.address)
+    if (payload.avatar_url !== undefined)
+      formData.append('avatar_url', payload.avatar_url)
+    if (payload.clear_avatar !== undefined)
+      formData.append('clear_avatar', String(payload.clear_avatar))
+    if (payload.new_password) {
+      formData.append('new_password', payload.new_password)
+    }
+    if (payload.avatar_file) {
+      formData.append('avatar', payload.avatar_file)
+    }
+    const { data } = await api.put<UserProfile>('/auth/me/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  }
+
+  const { data } = await api.put<UserProfile>('/auth/me/', payload)
+  return data
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await api.get<PaginatedResponse<Category> | Category[]>(
     '/store/categories/',
@@ -163,7 +199,37 @@ export async function fetchProductById(id: number): Promise<Product> {
   return data
 }
 
+function buildProductFormData(payload: Partial<ProductPayload>): FormData {
+  const formData = new FormData()
+  if (payload.name !== undefined) formData.append('name', payload.name)
+  if (payload.category !== undefined)
+    formData.append('category', String(payload.category))
+  if (payload.price !== undefined) formData.append('price', payload.price)
+  if (payload.stock !== undefined) formData.append('stock', String(payload.stock))
+  if (payload.description !== undefined)
+    formData.append('description', payload.description)
+  if (payload.image_url !== undefined)
+    formData.append('image_url', payload.image_url)
+  if (payload.featured !== undefined)
+    formData.append('featured', String(payload.featured))
+  if (payload.is_active !== undefined)
+    formData.append('is_active', String(payload.is_active))
+  if (payload.clear_image !== undefined)
+    formData.append('clear_image', String(payload.clear_image))
+  if (payload.image_file) {
+    formData.append('image', payload.image_file)
+  }
+  return formData
+}
+
 export async function createProduct(payload: ProductPayload): Promise<Product> {
+  if (payload.image_file) {
+    const formData = buildProductFormData(payload)
+    const { data } = await api.post<Product>('/store/products/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  }
   const { data } = await api.post<Product>('/store/products/', payload)
   return data
 }
@@ -172,6 +238,13 @@ export async function updateProduct(
   id: number,
   payload: Partial<ProductPayload>,
 ): Promise<Product> {
+  if (payload.image_file || payload.clear_image) {
+    const formData = buildProductFormData(payload)
+    const { data } = await api.patch<Product>(`/store/products/${id}/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  }
   const { data } = await api.patch<Product>(`/store/products/${id}/`, payload)
   return data
 }

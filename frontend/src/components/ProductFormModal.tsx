@@ -1,5 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { X, AlertCircle, Plus, Check, FolderPlus } from 'lucide-react'
+import {
+  X,
+  AlertCircle,
+  Plus,
+  Check,
+  FolderPlus,
+  Upload,
+  Link2,
+  Image as ImageIcon,
+  Trash2,
+} from 'lucide-react'
 import { createCategory, createProduct, updateProduct } from '../services/api'
 import type { Category, Product, ProductPayload } from '../types/store'
 
@@ -25,6 +35,10 @@ export default function ProductFormModal({
   const [price, setPrice] = useState('')
   const [stock, setStock] = useState('10')
   const [imageUrl, setImageUrl] = useState('')
+  const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState<string>('')
+  const [clearUploadedImage, setClearUploadedImage] = useState<boolean>(false)
   const [description, setDescription] = useState('')
   const [featured, setFeatured] = useState(false)
   const [isActive, setIsActive] = useState(true)
@@ -45,6 +59,18 @@ export default function ProductFormModal({
       setPrice(editingProduct.price)
       setStock(String(editingProduct.stock))
       setImageUrl(editingProduct.image_url || '')
+      setImageFile(null)
+      setClearUploadedImage(false)
+      if (editingProduct.image) {
+        setImageMode('upload')
+        setImagePreview(editingProduct.image)
+      } else if (editingProduct.image_url) {
+        setImageMode('url')
+        setImagePreview(editingProduct.image_url)
+      } else {
+        setImageMode('upload')
+        setImagePreview('')
+      }
       setDescription(editingProduct.description || '')
       setFeatured(editingProduct.featured)
       setIsActive(editingProduct.is_active)
@@ -54,6 +80,10 @@ export default function ProductFormModal({
       setPrice('')
       setStock('10')
       setImageUrl('')
+      setImageFile(null)
+      setImagePreview('')
+      setClearUploadedImage(false)
+      setImageMode('upload')
       setDescription('')
       setFeatured(false)
       setIsActive(true)
@@ -111,7 +141,10 @@ export default function ProductFormModal({
       category: categoryId || (categories[0]?.id ?? 1),
       price,
       stock: Number(stock) || 0,
-      image_url: imageUrl,
+      image_url: imageMode === 'url' ? imageUrl.trim() : '',
+      image_file: imageMode === 'upload' ? imageFile : null,
+      clear_image:
+        clearUploadedImage || (imageMode === 'url' && Boolean(editingProduct?.image)),
       description,
       featured,
       is_active: isActive,
@@ -300,17 +333,132 @@ export default function ProductFormModal({
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              URL da Imagem
-            </label>
-            <input
-              type="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://images.unsplash.com/..."
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+          {/* Seção de Imagem do Produto: Upload Local (Django MEDIA_ROOT) ou URL Externa */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">
+                Imagem do Produto
+              </label>
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setImageMode('upload')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                    imageMode === 'upload'
+                      ? 'bg-white text-indigo-600 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Upload className="w-3 h-3" />
+                  Enviar Arquivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageMode('url')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                    imageMode === 'url'
+                      ? 'bg-white text-indigo-600 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Link2 className="w-3 h-3" />
+                  URL Externa
+                </button>
+              </div>
+            </div>
+
+            {imageMode === 'upload' ? (
+              <div className="space-y-2">
+                <label className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 transition cursor-pointer">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                      <Upload className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-800 truncate">
+                        {imageFile
+                          ? imageFile.name
+                          : 'Clique para selecionar uma imagem do computador'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        PNG, JPG ou WebP • Salvo em media/products/ no Django
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 shrink-0">
+                    Escolher
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null
+                      if (file) {
+                        setImageFile(file)
+                        setClearUploadedImage(false)
+                        setImagePreview(URL.createObjectURL(file))
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            ) : (
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => {
+                  setImageUrl(e.target.value)
+                  setImagePreview(e.target.value)
+                }}
+                placeholder="https://images.unsplash.com/..."
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            )}
+
+            {/* Pré-visualização instantânea da imagem selecionada ou atual */}
+            {imagePreview && (
+              <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-white border border-slate-200 shrink-0 flex items-center justify-center">
+                    <img
+                      src={imagePreview}
+                      alt="Pré-visualização"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                      }}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800">
+                      <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
+                      Pré-visualização da Imagem
+                    </span>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {imageFile
+                        ? `Arquivo local: ${imageFile.name}`
+                        : editingProduct?.image && imageMode === 'upload'
+                          ? 'Imagem salva no servidor Django (/media/)'
+                          : imageUrl || 'Imagem configurada'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageFile(null)
+                    setImageUrl('')
+                    setImagePreview('')
+                    setClearUploadedImage(true)
+                  }}
+                  title="Remover imagem"
+                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
 
           <div>

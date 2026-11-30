@@ -25,6 +25,7 @@ import {
   ChevronDown,
   Layers,
   Settings,
+  User as UserIcon,
 } from 'lucide-react'
 import {
   ACCESS_TOKEN_KEY,
@@ -32,6 +33,7 @@ import {
   fetchCategories,
   fetchCurrentUser,
   fetchPaginatedProducts,
+  fetchProductById,
   fetchProducts,
   fetchServerCart,
   mergeCartWithServer,
@@ -43,6 +45,7 @@ import ProductFormModal from './components/ProductFormModal'
 import ProductDetailView from './components/ProductDetailView'
 import OrdersView from './components/OrdersView'
 import ProductsManagementView from './components/ProductsManagementView'
+import ProfileView from './components/ProfileView'
 import FeaturedCarousel from './components/FeaturedCarousel'
 import CheckoutView from './components/CheckoutView'
 import type { CartItem, Category, Product, UserProfile } from './types/store'
@@ -102,6 +105,8 @@ export default function App() {
   const [ordersViewOpen, setOrdersViewOpen] = useState<boolean>(false)
   // Exibição da Aba de Gestão de Produtos & Categorias (Vendedor/Admin)
   const [productsManagementOpen, setProductsManagementOpen] = useState<boolean>(false)
+  // Exibição da Seção de Perfil do Usuário (Clientes e Vendedores)
+  const [profileViewOpen, setProfileViewOpen] = useState<boolean>(false)
   // Controle do Menu em Cascata (Dropdown) "Gerenciamento" no Header
   const [managementMenuOpen, setManagementMenuOpen] = useState<boolean>(false)
   // Exibição da Página de Checkout Completa (Frete por CEP + Pagamento)
@@ -307,6 +312,7 @@ export default function App() {
     setUser(null)
     setOrdersViewOpen(false)
     setProductsManagementOpen(false)
+    setProfileViewOpen(false)
     setManagementMenuOpen(false)
     setCheckoutViewOpen(false)
     localStorage.removeItem(GUEST_CART_STORAGE_KEY)
@@ -472,6 +478,7 @@ export default function App() {
               setSelectedProduct(null)
               setOrdersViewOpen(false)
               setProductsManagementOpen(false)
+              setProfileViewOpen(false)
               setManagementMenuOpen(false)
               setCheckoutViewOpen(false)
             }}
@@ -503,6 +510,7 @@ export default function App() {
                 if (selectedProduct) setSelectedProduct(null)
                 if (ordersViewOpen) setOrdersViewOpen(false)
                 if (productsManagementOpen) setProductsManagementOpen(false)
+                if (profileViewOpen) setProfileViewOpen(false)
               }}
               placeholder="Buscar produtos, categorias..."
               className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
@@ -517,6 +525,7 @@ export default function App() {
                   setSelectedProduct(null)
                   setCheckoutViewOpen(false)
                   setProductsManagementOpen(false)
+                  setProfileViewOpen(false)
                   setOrdersViewOpen((prev) => !prev)
                 }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer ${
@@ -576,6 +585,7 @@ export default function App() {
                             setSelectedProduct(null)
                             setCheckoutViewOpen(false)
                             setProductsManagementOpen(false)
+                            setProfileViewOpen(false)
                             setOrdersViewOpen(true)
                           }}
                           className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-left ${
@@ -600,6 +610,7 @@ export default function App() {
                             setSelectedProduct(null)
                             setCheckoutViewOpen(false)
                             setOrdersViewOpen(false)
+                            setProfileViewOpen(false)
                             setProductsManagementOpen(true)
                           }}
                           className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-left ${
@@ -644,21 +655,56 @@ export default function App() {
             )}
 
             {user ? (
-              <div className="flex items-center gap-2 bg-slate-100 pl-3 pr-2 py-1.5 rounded-xl border border-slate-200">
-                {user.is_seller ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                    <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                    Vendedor
+              <div
+                className={`flex items-center gap-2 pl-2 pr-2 py-1 rounded-xl border transition ${
+                  profileViewOpen
+                    ? 'bg-indigo-50 border-indigo-300 ring-2 ring-indigo-500/20'
+                    : 'bg-slate-100 border-slate-200 hover:bg-slate-200/70'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProduct(null)
+                    setCheckoutViewOpen(false)
+                    setOrdersViewOpen(false)
+                    setProductsManagementOpen(false)
+                    setManagementMenuOpen(false)
+                    setProfileViewOpen((prev) => !prev)
+                  }}
+                  title="Abrir Meu Perfil"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  {/* Mini ícone / foto de perfil circular ao lado do nome do usuário */}
+                  <div className="w-7 h-7 rounded-full bg-indigo-600 text-white border border-white shadow-2xs overflow-hidden flex items-center justify-center shrink-0">
+                    {user.avatar ? (
+                      <img
+                        src={user.avatar}
+                        alt={user.first_name || user.username}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <UserIcon className="w-4 h-4" />
+                    )}
+                  </div>
+
+                  {user.is_seller ? (
+                    <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                      Vendedor
+                    </span>
+                  ) : (
+                    <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      Cliente
+                    </span>
+                  )}
+
+                  <span className="text-xs font-semibold text-slate-800 hidden sm:inline">
+                    {user.first_name || user.username}
                   </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    Cliente
-                  </span>
-                )}
-                <span className="text-xs font-semibold text-slate-800 hidden sm:inline">
-                  {user.first_name || user.username}
-                </span>
+                </button>
+
                 <button
                   onClick={handleLogout}
                   title="Sair da conta"
@@ -693,7 +739,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Renderização Condicional: Checkout OU Gestão de Produtos OU Pedidos OU Detalhes do Produto OU Vitrine Principal */}
+      {/* Renderização Condicional: Checkout OU Perfil OU Gestão de Produtos OU Pedidos OU Detalhes do Produto OU Vitrine Principal */}
       {checkoutViewOpen && user ? (
         <CheckoutView
           user={user}
@@ -708,6 +754,12 @@ export default function App() {
             setCheckoutViewOpen(false)
             setOrdersViewOpen(true)
           }}
+        />
+      ) : profileViewOpen && user ? (
+        <ProfileView
+          user={user}
+          onBack={() => setProfileViewOpen(false)}
+          onProfileUpdated={(updatedUser) => setUser(updatedUser)}
         />
       ) : productsManagementOpen && user?.is_seller ? (
         <ProductsManagementView
@@ -742,6 +794,23 @@ export default function App() {
           user={user}
           onBack={() => setOrdersViewOpen(false)}
           onCatalogRefresh={loadCatalog}
+          onOpenProductById={async (productId) => {
+            const localMatch =
+              products.find((p) => p.id === productId) ||
+              featuredProducts.find((p) => p.id === productId)
+            if (localMatch) {
+              setOrdersViewOpen(false)
+              setSelectedProduct(localMatch)
+              return
+            }
+            try {
+              const fetched = await fetchProductById(productId)
+              setOrdersViewOpen(false)
+              setSelectedProduct(fetched)
+            } catch {
+              alert('Este produto não está mais disponível para visualização na vitrine.')
+            }
+          }}
         />
       ) : selectedProduct ? (
         <ProductDetailView
@@ -1203,12 +1272,32 @@ export default function App() {
                 Sua conta
               </h3>
               <ul className="space-y-1 text-slate-400">
+                {user && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProduct(null)
+                        setOrdersViewOpen(false)
+                        setProductsManagementOpen(false)
+                        setCheckoutViewOpen(false)
+                        setProfileViewOpen(true)
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      className="hover:text-white transition cursor-pointer text-left"
+                    >
+                      Meu Perfil
+                    </button>
+                  </li>
+                )}
                 <li>
                   <button
                     type="button"
                     onClick={() => {
                       if (user) {
                         setSelectedProduct(null)
+                        setProfileViewOpen(false)
+                        setProductsManagementOpen(false)
                         setOrdersViewOpen(true)
                       } else {
                         setAuthModalOpen(true)
